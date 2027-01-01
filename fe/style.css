@@ -283,7 +283,7 @@ body {
 #progress-list .job-item,
 #done-list .job-item {
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
 }
 /* Color by Jira issue type: task = print-icon blue, subtask = green */

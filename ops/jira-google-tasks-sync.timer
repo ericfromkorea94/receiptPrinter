@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Google Tasks every hour
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1h
+Unit=jira-google-tasks-sync.service
+
+[Install]
+WantedBy=timers.target

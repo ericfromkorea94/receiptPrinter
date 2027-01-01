@@ -339,7 +339,7 @@ def _transition_to_todo(issue_key: str, cfg: JiraConfig) -> None:
         logger.error("_transition_to_todo error: %s", e)
 
 
-def create_issue(title: str, cfg: "JiraConfig | None" = None, add_to_board: bool = True, assignee_email: "str | None" = None) -> "str | None":
+def create_issue(title: str, cfg: "JiraConfig | None" = None, add_to_board: bool = True, assignee_email: "str | None" = None, description: "str | None" = None) -> "str | None":
     c = _get_cfg(cfg)
     try:
         types = _discover_types(c.project_key, c)
@@ -357,6 +357,12 @@ def create_issue(title: str, cfg: "JiraConfig | None" = None, add_to_board: bool
                 "summary":   title,
                 "issuetype": issue_type,
             }
+
+        if description is not None:
+            fields['description'] = {'type': 'doc', 'version': 1, 'content': [
+                {'type': 'paragraph', 'content': [{'type': 'text', 'text': line}]} if line else {'type': 'paragraph', 'content': []}
+                for line in description.splitlines()
+            ]}
 
         res = httpx.post(
             f"{c.base_url}/rest/api/3/issue",
@@ -768,3 +774,83 @@ def set_due_date(issue_key: str, due_date: "str | None", cfg: "JiraConfig | None
     except Exception as e:
         logger.error("set_due_date error: %s", e)
         return False
+
+
+# Context for short next-action recommendations. Unlike _search(), failures here
+# must propagate; a failed fetch must never look like an empty in-progress list.
+def _adf_text(node):
+    if isinstance(node, str):
+        return node
+    if not isinstance(node, dict):
+        return ''
+    text = node.get('text', '')
+    children = '\n'.join(_adf_text(child) for child in node.get('content', []))
+    return (text + '\n' + children).strip()
+
+
+def _recommendation_issue(raw, cfg):
+    fields = raw['fields']
+    return {
+        'key': raw['key'], 'url': f'{cfg.base_url}/browse/{raw["key"]}',
+        'summary': fields.get('summary', ''),
+        'description': _adf_text(fields.get('description'))[:10000],
+        'status': fields['status']['name'],
+        'status_category': fields['status'].get('statusCategory', {}).get('key'),
+        'due_date': fields.get('duedate'),
+        'parent': ({'key': fields['parent']['key'], 'summary': fields['parent'].get('fields', {}).get('summary', '')} if fields.get('parent') else None),
+        'subtasks': [{'key': s['key'], 'summary': s.get('fields', {}).get('summary', ''),
+                      'status': s.get('fields', {}).get('status', {}).get('name', '')}
+                     for s in fields.get('subtasks', [])][:30],
+    }
+
+
+def _recommendation_account_ids(cfg, email):
+    # Do not use the board's best-effort lookup: a failed identity lookup must
+    # not be interpreted as an empty list of eligible tasks.
+    res = httpx.get(f'{cfg.base_url}/rest/api/3/myself', auth=cfg.auth, timeout=15)
+    res.raise_for_status()
+    account = res.json()
+    account_email = account.get('emailAddress') or cfg.email
+    if account_email.lower() == email.lower():
+        return {account['accountId']}
+    return set()
+
+
+def get_recommendation_issues(cfg, email):
+    # Restrict to the configured account AND logged-in owner, matching board isolation.
+    account_ids = _recommendation_account_ids(cfg, email)
+    if not account_ids:
+        return []
+    issues, next_token = [], None
+    while len(issues) < 20:
+        params = {'jql': f'project={cfg.project_key} AND status = "In Progress" AND {MINE} ORDER BY duedate ASC, updated DESC',
+                  'fields': 'summary,description,status,duedate,parent,subtasks,assignee', 'maxResults': 50}
+        if next_token:
+            params['nextPageToken'] = next_token
+        res = httpx.get(f'{cfg.base_url}/rest/api/3/search/jql', params=params, auth=cfg.auth, timeout=20)
+        res.raise_for_status()
+        data = res.json()
+        for raw in data.get('issues', []):
+            if (raw.get('fields', {}).get('status', {}).get('name', '').casefold() == 'in progress'
+                    and _assignee_matches(raw, email, account_ids)):
+                issues.append(_recommendation_issue(raw, cfg))
+        next_token = data.get('nextPageToken')
+        if not next_token or not data.get('issues'):
+            break
+    return issues[:20]
+
+
+def get_recommendation_issue(cfg, key, email):
+    res = httpx.get(f'{cfg.base_url}/rest/api/3/issue/{key}', params={'fields': 'summary,description,status,duedate,parent,subtasks,assignee'}, auth=cfg.auth, timeout=20)
+    res.raise_for_status()
+    raw = res.json()
+    if not _assignee_matches(raw, email, _recommendation_account_ids(cfg, email)):
+        return None
+    return _recommendation_issue(raw, cfg)
+
+
+def add_recommendation_comment(cfg, key, text):
+    paragraphs = [{'type': 'paragraph', 'content': [{'type': 'text', 'text': line}]} if line else {'type': 'paragraph', 'content': []} for line in text[:30000].splitlines()]
+    res = httpx.post(f'{cfg.base_url}/rest/api/3/issue/{key}/comment', auth=cfg.auth,
+                     json={'body': {'type': 'doc', 'version': 1, 'content': paragraphs}}, timeout=20)
+    res.raise_for_status()

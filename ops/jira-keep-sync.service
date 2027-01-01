@@ -1,0 +1,9 @@
+[Unit]
+Description=Import active Google Keep notes into Jira backlog
+ConditionPathExists=%h/.config/jira-manage/keep.env
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/son/prj/jira-manage
+ExecStart=/home/son/prj/jira-manage/.venv/bin/python worker/keep_sync.py
+UMask=0077

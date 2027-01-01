@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip install --no-cache-dir fastapi "uvicorn[standard]" python-escpos psycopg2-binary pillow \
     authlib httpx "python-jose[cryptography]" itsdangerous python-dotenv
 
-COPY app.py printer.py auth.py jira.py ./
+COPY app.py printer.py auth.py jira.py recommendations.py recommendation_core.py keep_import.py source_import.py google_tasks.py ./
 
 EXPOSE 8000
 

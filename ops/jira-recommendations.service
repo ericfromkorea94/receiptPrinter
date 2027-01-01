@@ -1,0 +1,14 @@
+[Unit]
+Description=Jira Manage recommendation and AI email worker
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/son/prj/jira-manage
+ExecStart=/home/son/prj/jira-manage/.venv/bin/python worker/service.py
+Restart=on-failure
+RestartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

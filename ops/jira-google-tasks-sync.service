@@ -1,0 +1,8 @@
+[Unit]
+Description=Import Google Tasks into Jira backlog using official OAuth
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/son/prj/jira-manage
+ExecStart=/usr/bin/docker compose exec -T be python google_tasks.py
+UMask=0077

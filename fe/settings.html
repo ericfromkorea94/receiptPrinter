@@ -161,6 +161,17 @@
 
   <main>
     <div class="section">
+      <div class="section-title">Google Tasks 연동</div>
+      <p>모든 목록의 미완료 할 일을 1시간마다 Jira 백로그로 가져옵니다. 이미 가져온 할 일은 중복 생성하지 않습니다.</p>
+      <p id="google-tasks-status">연결 상태 확인 중…</p>
+      <button type="button" class="save-btn" id="google-tasks-connect" onclick="connectGoogleTasks()">Google Tasks 연결</button>
+      <button type="button" id="google-tasks-disconnect" onclick="disconnectGoogleTasks()" hidden>연결 해제</button>
+    </div>
+    <div class="section">
+      <div class="section-title">✉️ 1분 행동 추천</div>
+      <p><a href="recommendations">추천 이메일 설정 · AI 작업 결과 확인 →</a></p>
+    </div>
+    <div class="section">
       <div class="section-title">
         🔗 Jira 연동
         <span id="config-badge"></span>
@@ -234,6 +245,47 @@
   function initPage() {
     if (!initSubPageAuth('/settings')) return;
     loadSettings();
+    loadGoogleTasks();
+  }
+
+  async function loadGoogleTasks() {
+    const status = document.getElementById('google-tasks-status');
+    try {
+      const res = await authFetch('/api/google-tasks');
+      if (!res.ok) throw new Error('상태 조회 실패');
+      const data = await res.json();
+      const errors = {
+        RECONNECT_REQUIRED: 'Google 권한이 만료되었습니다. 다시 연결해주세요.',
+        TASKS_API_OR_PERMISSION_REQUIRED: 'Google Cloud Console에서 Google Tasks API 사용 설정과 읽기 권한을 확인해주세요.',
+        JIRA_IMPORT_NEEDS_REVIEW: '일부 티켓의 생성 결과를 확인해야 합니다.',
+      };
+      status.textContent = data.connected
+        ? `${data.email} 연결됨 · ${data.last_synced_at ? '최근 조회: ' + new Date(data.last_synced_at).toLocaleString() + ' · 미완료 ' + data.last_count + '개' : '첫 자동 조회 대기 중'}${data.last_error ? ' · ' + (errors[data.last_error] || '동기화 오류가 발생했습니다.') : ''}`
+        : 'Google Tasks를 연결하면 자동으로 가져오기를 시작합니다.';
+      document.getElementById('google-tasks-connect').textContent = data.connected ? 'Google Tasks 다시 연결' : 'Google Tasks 연결';
+      document.getElementById('google-tasks-disconnect').hidden = !data.connected;
+    } catch (error) {
+      status.textContent = 'Google Tasks 연결 상태를 확인하지 못했습니다.';
+    }
+  }
+
+  async function connectGoogleTasks() {
+    const button = document.getElementById('google-tasks-connect');
+    button.disabled = true;
+    try {
+      const res = await authFetch('/auth/tasks/connect', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '연결을 시작하지 못했습니다.');
+      location.assign(data.url);
+    } catch (error) {
+      document.getElementById('google-tasks-status').textContent = error.message;
+      button.disabled = false;
+    }
+  }
+
+  async function disconnectGoogleTasks() {
+    const res = await authFetch('/api/google-tasks', { method: 'DELETE' });
+    if (res.ok) loadGoogleTasks();
   }
 
   async function loadSettings() {

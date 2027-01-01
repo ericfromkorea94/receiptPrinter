@@ -1,0 +1,1 @@
+{"type":"object","properties":{"status":{"type":"string","enum":["completed","needs_input"]},"result":{"type":"string"},"limitations":{"type":"string"}},"required":["status","result","limitations"],"additionalProperties":false}

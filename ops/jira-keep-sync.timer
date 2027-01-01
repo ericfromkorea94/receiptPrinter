@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Google Keep for Jira notes every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+Unit=jira-keep-sync.service
+
+[Install]
+WantedBy=timers.target

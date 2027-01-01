@@ -825,3 +825,14 @@ def reprint_job(job_id: int, body: ReprintRequest, user=Depends(require_auth)):
     finally:
         if p:
             p.close()
+
+
+# Durable AI recommendation and execution queues (host worker runs ChatGPT/Codex CLI).
+from recommendations import create_router, init_tables
+init_tables(get_db)
+app.include_router(create_router(get_db, get_user_jira_cfg))
+
+
+from google_tasks import create_router as tasks_router, init_tables as init_tasks_tables
+init_tasks_tables(get_db)
+app.include_router(tasks_router(get_db))

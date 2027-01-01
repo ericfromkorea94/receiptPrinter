@@ -286,6 +286,11 @@
     }
     #toast.show       { opacity: 1; }
     #toast.show.error { background: #b91c1c; }
+
+    /* Allow touch scrolling from ticket bodies; only handles start touch drags. */
+    .item-card, .task-card, .epic-title, .epic-meta .epic-title {
+      touch-action: pan-y;
+    }
   </style>
 </head>
 <body>
@@ -536,6 +541,7 @@
   }
 
   function startTaskDrag(event, key) {
+    if (event.pointerType !== 'mouse' && !event.target.closest('.task-drag-handle')) return;
     event.preventDefault();
     event.stopPropagation();
     window.getSelection()?.removeAllRanges();
@@ -599,6 +605,7 @@
   let cardDragState = null;
 
   function startCardDrag(event, key, parentKey) {
+    if (event.pointerType !== 'mouse' && !event.target.closest('.drag-handle')) return;
     if (event.target.closest('button, input, a, .status-badge')) return;
     event.preventDefault();
     window.getSelection()?.removeAllRanges();

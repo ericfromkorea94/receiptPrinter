@@ -25,3 +25,6 @@ e2e/playwright-report/
 *.png
 *.jpg
 *.jpeg
+
+# Local worker runtime
+/tmp/

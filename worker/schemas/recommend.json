@@ -1,0 +1,49 @@
+{
+  "type": "object",
+  "properties": {
+    "suggestions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "properties": {
+          "issue_key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "completion": {
+            "type": "string"
+          },
+          "starter": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue_key",
+          "title",
+          "minutes",
+          "action",
+          "completion",
+          "starter"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "suggestions"
+  ],
+  "additionalProperties": false
+}

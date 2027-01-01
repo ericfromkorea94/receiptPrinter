@@ -266,6 +266,7 @@ function initDrag(list, status) {
   });
 
   function onDown(e) {
+    if (e.pointerType !== 'mouse' && !e.target.closest('.drag-handle')) return;
     if (e.target.closest('button')) return;
     e.preventDefault();
     window.getSelection()?.removeAllRanges();

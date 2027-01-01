@@ -1,0 +1,3 @@
+services:
+  be:
+    devices: !reset []

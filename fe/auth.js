@@ -46,7 +46,7 @@ function _requireAuth() {
   if (location.pathname === '/' || location.pathname === '') {
     _showLoginModal();
   } else {
-    localStorage.setItem(REDIRECT_KEY, location.pathname);
+    localStorage.setItem(REDIRECT_KEY, location.pathname + location.search);
     location.replace('/');
   }
 }
@@ -91,7 +91,7 @@ function initAuth() {
 
 function initSubPageAuth(path) {
   if (!getToken()) {
-    localStorage.setItem(REDIRECT_KEY, path || location.pathname);
+    localStorage.setItem(REDIRECT_KEY, path || (location.pathname + location.search));
     location.replace('/');
     return false;
   }
